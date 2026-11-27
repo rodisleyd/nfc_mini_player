@@ -1,0 +1,6 @@
+{
+  "name": "NFC Mini Player",
+  "description": "Plataforma de álbuns musicais colecionáveis com etiquetas NFC, tocador web responsivo e painel administrativo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
