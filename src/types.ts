@@ -1,4 +1,8 @@
 export type AlbumStatus = 'draft' | 'published';
+export type CatalogOrigin = 'own' | 'partner';
+export type UserRole = 'admin' | 'member';
+export type SubscriptionStatus = 'inactive' | 'active' | 'past_due' | 'canceled';
+export type ProductionRequestStatus = 'new' | 'contacted' | 'in_production' | 'completed';
 
 export interface Track {
   id: string;
@@ -26,12 +30,40 @@ export interface Album {
   production: string;
   creative_process: string;
   edition_number: string;
+  price?: string;
+  buy_url?: string;
+  artist_bio?: string;
+  show_in_store?: boolean;
+  is_featured?: boolean;
+  catalog_origin?: CatalogOrigin;
   status: AlbumStatus;
   created_at: string;
   updated_at: string;
   tracks?: Track[];
   track_count?: number;
   total_duration?: number;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  subscription_status: SubscriptionStatus;
+  subscription_expires_at: string | null;
+}
+
+export interface ProductionRequest {
+  id: string;
+  name: string;
+  email: string;
+  whatsapp: string;
+  artist_or_project: string;
+  quantity: string;
+  wants_store_listing: boolean;
+  message: string;
+  status: ProductionRequestStatus;
+  created_at: string;
 }
 
 export interface AuthStatus {

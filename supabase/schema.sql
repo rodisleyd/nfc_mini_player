@@ -20,6 +20,12 @@ create table if not exists public.albums (
   production text not null default '',
   creative_process text not null default '',
   edition_number text not null default '',
+  price text not null default '',
+  buy_url text not null default '',
+  artist_bio text not null default '',
+  show_in_store boolean not null default true,
+  is_featured boolean not null default false,
+  catalog_origin text not null default 'own' check (catalog_origin in ('own', 'partner')),
   status text not null default 'draft' check (status in ('draft', 'published')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

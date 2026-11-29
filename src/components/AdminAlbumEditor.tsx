@@ -28,7 +28,7 @@ import {
   updateTrack,
   uploadMediaToStorage,
 } from '../services/api';
-import type { Album, AlbumStatus, Track } from '../types';
+import type { Album, AlbumStatus, CatalogOrigin, Track } from '../types';
 import {
   buildNfcUrl,
   detectAudioDuration,
@@ -70,6 +70,12 @@ export function AdminAlbumEditor({
   const [credits, setCredits] = useState('');
   const [production, setProduction] = useState('');
   const [creativeProcess, setCreativeProcess] = useState('');
+  const [price, setPrice] = useState('');
+  const [buyUrl, setBuyUrl] = useState('');
+  const [artistBio, setArtistBio] = useState('');
+  const [showInStore, setShowInStore] = useState(true);
+  const [isFeatured, setIsFeatured] = useState(false);
+  const [catalogOrigin, setCatalogOrigin] = useState<CatalogOrigin>('own');
   const [status, setStatus] = useState<AlbumStatus>('draft');
 
   // Cover upload state
@@ -125,6 +131,12 @@ export function AdminAlbumEditor({
         setCredits(alb.credits || '');
         setProduction(alb.production || '');
         setCreativeProcess(alb.creative_process || '');
+        setPrice(alb.price || '');
+        setBuyUrl(alb.buy_url || '');
+        setArtistBio(alb.artist_bio || '');
+        setShowInStore(alb.show_in_store !== false);
+        setIsFeatured(Boolean(alb.is_featured));
+        setCatalogOrigin(alb.catalog_origin === 'partner' ? 'partner' : 'own');
         setStatus(alb.status);
         setTracks(alb.tracks || []);
       })
@@ -187,6 +199,12 @@ export function AdminAlbumEditor({
         credits: credits.trim(),
         production: production.trim(),
         creative_process: creativeProcess.trim(),
+        price: price.trim(),
+        buy_url: buyUrl.trim(),
+        artist_bio: artistBio.trim(),
+        show_in_store: showInStore,
+        is_featured: isFeatured,
+        catalog_origin: catalogOrigin,
         status,
       };
 
@@ -371,7 +389,7 @@ export function AdminAlbumEditor({
       setPreviewPlayingId(null);
     } else {
       audio.src = track.audio_url;
-      audio.play().catch(() => {});
+      audio.play().catch(() => { });
       setPreviewPlayingId(track.id);
     }
   };
@@ -548,11 +566,10 @@ export function AdminAlbumEditor({
                   <button
                     type="button"
                     onClick={() => setStatus((s) => (s === 'published' ? 'draft' : 'published'))}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
-                      status === 'published'
+                    className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${status === 'published'
                         ? 'bg-[#1DB954]/20 text-[#1DB954] border border-[#1DB954]/40'
                         : 'bg-white/10 text-neutral-300 border border-white/15'
-                    }`}
+                      }`}
                   >
                     {status === 'published' ? 'Publicado' : 'Rascunho'}
                   </button>
@@ -690,6 +707,94 @@ export function AdminAlbumEditor({
                 placeholder="Curiosidades da gravação ou notas para os colecionadores..."
                 className="w-full p-3 rounded-xl bg-[#121212] border border-white/15 focus:border-[#1DB954] focus:outline-none text-sm text-white"
               />
+            </div>
+
+            {/* Vitrine, Venda e Release do Artista */}
+            <div className="p-4 rounded-xl bg-[#141414] border border-white/10 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold text-[#1DB954] uppercase tracking-wider">
+                  Vitrine, Venda e Banner Rotativo
+                </p>
+                <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-300">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showInStore}
+                      onChange={(e) => setShowInStore(e.target.checked)}
+                      className="w-4 h-4 accent-[#1DB954]"
+                    />
+                    Exibir na vitrine pública
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isFeatured}
+                      onChange={(e) => setIsFeatured(e.target.checked)}
+                      className="w-4 h-4 accent-[#1DB954]"
+                    />
+                    Destaque no banner principal
+                  </label>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label htmlFor="alb-origin" className="block text-xs font-semibold text-neutral-300 mb-1.5">
+                    Origem na vitrine
+                  </label>
+                  <select
+                    id="alb-origin"
+                    value={catalogOrigin}
+                    onChange={(e) => setCatalogOrigin(e.target.value as CatalogOrigin)}
+                    className="w-full h-10 px-3 rounded-xl bg-[#121212] border border-white/15 focus:border-[#1DB954] focus:outline-none text-sm text-white"
+                  >
+                    <option value="own">Produção Própria</option>
+                    <option value="partner">Artista Parceiro</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="alb-price" className="block text-xs font-semibold text-neutral-300 mb-1.5">
+                    Preço de venda
+                  </label>
+                  <input
+                    id="alb-price"
+                    type="text"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    placeholder="Ex: R$ 49,90"
+                    className="w-full h-10 px-3 rounded-xl bg-[#121212] border border-white/15 focus:border-[#1DB954] focus:outline-none text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="alb-buy-url" className="block text-xs font-semibold text-neutral-300 mb-1.5">
+                    Link de compra (Checkout / WhatsApp)
+                  </label>
+                  <input
+                    id="alb-buy-url"
+                    type="url"
+                    value={buyUrl}
+                    onChange={(e) => setBuyUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full h-10 px-3 rounded-xl bg-[#121212] border border-white/15 focus:border-[#1DB954] focus:outline-none text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="alb-artist-bio" className="block text-xs font-semibold text-neutral-300 mb-1.5">
+                  Release do Artista (exibido na vitrine)
+                </label>
+                <textarea
+                  id="alb-artist-bio"
+                  rows={2}
+                  value={artistBio}
+                  onChange={(e) => setArtistBio(e.target.value)}
+                  placeholder="Biografia resumida do artista ou banda para quem visitar a vitrine..."
+                  className="w-full p-3 rounded-xl bg-[#121212] border border-white/15 focus:border-[#1DB954] focus:outline-none text-sm text-white"
+                />
+              </div>
             </div>
           </div>
         </div>

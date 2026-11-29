@@ -8,6 +8,7 @@ import {
   Edit3,
   ExternalLink,
   EyeOff,
+  Inbox,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -20,12 +21,15 @@ import {
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
   deleteAlbum,
+  deleteProductionRequest,
   exportBackupJson,
   fetchAdminOverview,
+  fetchProductionRequests,
   restoreBackupJson,
   updateAlbumStatus,
+  updateProductionRequestStatus,
 } from '../services/api';
-import type { AdminOverview, Album } from '../types';
+import type { AdminOverview, Album, ProductionRequest, ProductionRequestStatus } from '../types';
 import { buildNfcUrl, formatTotalDuration } from '../utils/format';
 import { AdminAlbumEditor } from './AdminAlbumEditor';
 import { CoverImage } from './CoverImage';
@@ -36,7 +40,7 @@ interface AdminDashboardProps {
   onNavigate: (path: string) => void;
 }
 
-type AdminSection = 'overview' | 'albums' | 'nfc' | 'backup' | 'editor';
+type AdminSection = 'overview' | 'albums' | 'nfc' | 'requests' | 'backup' | 'editor';
 
 export function AdminDashboard({
   subPath,
@@ -58,6 +62,9 @@ export function AdminDashboard({
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
 
+  // Production Requests state
+  const [requests, setRequests] = useState<ProductionRequest[]>([]);
+
   const { section, editorAlbumId }: { section: AdminSection; editorAlbumId: string | 'new' | null } =
     useMemo(() => {
       if (subPath === '/admin/albums/new') {
@@ -69,6 +76,7 @@ export function AdminDashboard({
       }
       if (subPath === '/admin/albums') return { section: 'albums', editorAlbumId: null };
       if (subPath === '/admin/nfc') return { section: 'nfc', editorAlbumId: null };
+      if (subPath === '/admin/requests') return { section: 'requests', editorAlbumId: null };
       if (subPath === '/admin/backup') return { section: 'backup', editorAlbumId: null };
       return { section: 'overview', editorAlbumId: null };
     }, [subPath]);
@@ -76,8 +84,12 @@ export function AdminDashboard({
   const loadOverview = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await fetchAdminOverview();
+      const [data, reqList] = await Promise.all([
+        fetchAdminOverview(),
+        fetchProductionRequests().catch(() => [] as ProductionRequest[]),
+      ]);
       setOverview(data);
+      setRequests(reqList);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha ao carregar dados.');
@@ -181,10 +193,29 @@ export function AdminDashboard({
     });
   }, [albums, statusFilter, searchQuery]);
 
+  const handleRequestStatusChange = async (id: string, status: ProductionRequestStatus) => {
+    try {
+      await updateProductionRequestStatus(id, status);
+      setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao atualizar solicitação.');
+    }
+  };
+
+  const handleDeleteRequest = async (id: string) => {
+    try {
+      await deleteProductionRequest(id);
+      setRequests((prev) => prev.filter((r) => r.id !== id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao excluir solicitação.');
+    }
+  };
+
   const navItems: Array<{ id: AdminSection; label: string; path: string; icon: typeof LayoutDashboard }> = [
     { id: 'overview', label: 'Visão Geral', path: '/admin', icon: LayoutDashboard },
     { id: 'albums', label: 'Álbuns', path: '/admin/albums', icon: Disc3 },
     { id: 'nfc', label: 'Links NFC', path: '/admin/nfc', icon: Nfc },
+    { id: 'requests', label: `Solicitações (${requests.filter((r) => r.status === 'new').length})`, path: '/admin/requests', icon: Inbox },
     { id: 'backup', label: 'Backup', path: '/admin/backup', icon: Database },
   ];
 
@@ -568,6 +599,81 @@ export function AdminDashboard({
                 <p className="text-sm text-neutral-400 leading-relaxed">
                   1. Copie a URL permanente do álbum desejado acima. 2. Em um smartphone com NFC ativo, abra um aplicativo gravador (como NFC Tools), escolha "Adicionar registro → URL / URI" e cole o link. 3. Aproxime a etiqueta NTAG213 ou NTAG215 do Mini CD para gravar. Mesmo que você troque capa, letras ou músicas no painel, a etiqueta continuará funcionando normalmente.
                 </p>
+              </div>
+            </div>
+          ) : section === 'requests' ? (
+            <div className="space-y-6">
+              <div>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
+                  Solicitações de Produção de Mini CDs
+                </h1>
+                <p className="text-sm text-neutral-400 mt-1">
+                  Pedidos enviados pelo formulário da vitrine por artistas e clientes interessados em produzir seu Mini CD.
+                </p>
+              </div>
+
+              <div className="bg-[#181818] border border-white/10 rounded-2xl divide-y divide-white/10">
+                {requests.length === 0 ? (
+                  <p className="p-10 text-center text-sm text-neutral-400">
+                    Nenhuma solicitação recebida ainda.
+                  </p>
+                ) : (
+                  requests.map((req) => (
+                    <div key={req.id} className="p-5 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-display font-bold text-base text-white">{req.name}</p>
+                            {req.artist_or_project && (
+                              <span className="text-xs px-2 py-0.5 rounded-md bg-white/10 text-neutral-200">
+                                {req.artist_or_project}
+                              </span>
+                            )}
+                            {req.wants_store_listing && (
+                              <span className="text-[11px] px-2 py-0.5 rounded-md bg-[#1DB954]/15 text-[#1DB954] font-semibold">
+                                Quer expor na vitrine
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-neutral-400 mt-1">
+                            {req.email}
+                            {req.whatsapp ? ` · WhatsApp: ${req.whatsapp}` : ''}
+                            {req.quantity ? ` · Qtd: ${req.quantity}` : ''}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={req.status}
+                            onChange={(e) =>
+                              handleRequestStatusChange(req.id, e.target.value as ProductionRequestStatus)
+                            }
+                            className="h-9 px-2.5 rounded-lg bg-[#121212] border border-white/15 text-xs text-white focus:border-[#1DB954] focus:outline-none"
+                          >
+                            <option value="new">Novo</option>
+                            <option value="contacted">Em contato</option>
+                            <option value="in_production">Em produção</option>
+                            <option value="completed">Concluído</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRequest(req.id)}
+                            aria-label="Excluir solicitação"
+                            className="w-9 h-9 rounded-lg border border-white/10 hover:bg-red-500/15 hover:text-red-300 flex items-center justify-center text-neutral-400 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {req.message && (
+                        <p className="text-sm text-neutral-300 bg-[#121212] border border-white/5 rounded-xl p-3.5 leading-relaxed whitespace-pre-line">
+                          {req.message}
+                        </p>
+                      )}
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           ) : (

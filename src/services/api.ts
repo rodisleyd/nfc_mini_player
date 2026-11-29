@@ -1,5 +1,14 @@
 import { getSupabase, supabaseAnonKey, supabaseUrl } from '../lib/supabase';
-import type { AdminOverview, Album, AlbumStatus, Track } from '../types';
+import type {
+  AdminOverview,
+  Album,
+  AlbumStatus,
+  CatalogOrigin,
+  ProductionRequest,
+  ProductionRequestStatus,
+  Track,
+  UserProfile,
+} from '../types';
 import { slugifyText } from '../utils/format';
 
 function sanitizeText(value: unknown, maxLen = 4000): string {
@@ -7,44 +16,81 @@ function sanitizeText(value: unknown, maxLen = 4000): string {
   return value.trim().slice(0, maxLen);
 }
 
-// ---------- PUBLIC PLAYER QUERIES ----------
+// ---------- AUTH & PROFILE ----------
 
-export async function fetchPublicAlbums(): Promise<Album[]> {
+export async function fetchCurrentUserProfile(): Promise<UserProfile | null> {
+  const sb = getSupabase();
+  const {
+    data: { session },
+  } = await sb.auth.getSession();
+
+  if (!session?.user) return null;
+
+  const { data, error } = await sb
+    .from('profiles')
+    .select('*')
+    .eq('id', session.user.id)
+    .maybeSingle();
+
+  if (error || !data) {
+    return {
+      id: session.user.id,
+      email: session.user.email || '',
+      full_name: '',
+      role: 'member',
+      subscription_status: 'inactive',
+      subscription_expires_at: null,
+    };
+  }
+
+  return data as UserProfile;
+}
+
+// ---------- PUBLIC STOREFRONT & PLAYER QUERIES ----------
+
+export async function fetchStoreAlbums(): Promise<Album[]> {
   const sb = getSupabase();
   const { data: albumsData, error: albumsError } = await sb
     .from('albums')
     .select('*')
     .eq('status', 'published')
+    .order('is_featured', { ascending: false })
     .order('created_at', { ascending: false });
 
   if (albumsError) throw new Error('Não foi possível carregar os álbuns no momento.');
 
-  const albums = (albumsData || []) as Album[];
+  const albums = ((albumsData || []) as Album[]).filter(
+    (a) => a.show_in_store !== false
+  );
   if (albums.length === 0) return [];
 
   const albumIds = albums.map((a) => a.id);
   const { data: tracksData } = await sb
     .from('tracks')
-    .select('album_id, duration')
-    .in('album_id', albumIds);
+    .select('*')
+    .in('album_id', albumIds)
+    .order('track_number', { ascending: true });
 
-  const trackStats = new Map<string, { count: number; duration: number }>();
-  for (const t of tracksData || []) {
-    const prev = trackStats.get(t.album_id) || { count: 0, duration: 0 };
-    trackStats.set(t.album_id, {
-      count: prev.count + 1,
-      duration: prev.duration + (t.duration || 0),
-    });
+  const tracksByAlbum = new Map<string, Track[]>();
+  for (const t of (tracksData || []) as Track[]) {
+    const list = tracksByAlbum.get(t.album_id) || [];
+    list.push(t);
+    tracksByAlbum.set(t.album_id, list);
   }
 
   return albums.map((album) => {
-    const stats = trackStats.get(album.id) || { count: 0, duration: 0 };
+    const albTracks = tracksByAlbum.get(album.id) || [];
     return {
       ...album,
-      track_count: stats.count,
-      total_duration: stats.duration,
+      tracks: albTracks,
+      track_count: albTracks.length,
+      total_duration: albTracks.reduce((sum, t) => sum + (t.duration || 0), 0),
     };
   });
+}
+
+export async function fetchPublicAlbums(): Promise<Album[]> {
+  return fetchStoreAlbums();
 }
 
 export async function fetchAlbumBySlug(slug: string, isAdmin: boolean): Promise<Album> {
@@ -78,6 +124,70 @@ export async function fetchAlbumBySlug(slug: string, isAdmin: boolean): Promise<
     ...(album as Album),
     tracks: (tracksData || []) as Track[],
   };
+}
+
+// ---------- PRODUCTION REQUESTS (PUBLIC FORM + ADMIN) ----------
+
+export async function submitProductionRequest(input: {
+  name: string;
+  email: string;
+  whatsapp: string;
+  artist_or_project: string;
+  quantity: string;
+  wants_store_listing: boolean;
+  message: string;
+}): Promise<void> {
+  const sb = getSupabase();
+  const name = sanitizeText(input.name, 120);
+  const email = sanitizeText(input.email, 160);
+  if (!name || !email) {
+    throw new Error('Informe seu nome e e-mail para contato.');
+  }
+
+  const { error } = await sb.from('production_requests').insert({
+    name,
+    email,
+    whatsapp: sanitizeText(input.whatsapp, 40),
+    artist_or_project: sanitizeText(input.artist_or_project, 160),
+    quantity: sanitizeText(input.quantity, 80),
+    wants_store_listing: Boolean(input.wants_store_listing),
+    message: sanitizeText(input.message, 2500),
+    status: 'new',
+  });
+
+  if (error) {
+    throw new Error('Não foi possível enviar sua solicitação. Tente novamente em instantes.');
+  }
+}
+
+export async function fetchProductionRequests(): Promise<ProductionRequest[]> {
+  const sb = getSupabase();
+  const { data, error } = await sb
+    .from('production_requests')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) throw new Error(error.message || 'Erro ao carregar solicitações.');
+  return (data || []) as ProductionRequest[];
+}
+
+export async function updateProductionRequestStatus(
+  id: string,
+  status: ProductionRequestStatus
+): Promise<void> {
+  const sb = getSupabase();
+  const { error } = await sb
+    .from('production_requests')
+    .update({ status })
+    .eq('id', id);
+
+  if (error) throw new Error(error.message || 'Erro ao atualizar status da solicitação.');
+}
+
+export async function deleteProductionRequest(id: string): Promise<void> {
+  const sb = getSupabase();
+  const { error } = await sb.from('production_requests').delete().eq('id', id);
+  if (error) throw new Error(error.message || 'Erro ao excluir solicitação.');
 }
 
 // ---------- ADMIN OVERVIEW & ALBUMS ----------
@@ -158,6 +268,12 @@ export interface AlbumUpsertInput {
   production: string;
   creative_process: string;
   edition_number: string;
+  price?: string;
+  buy_url?: string;
+  artist_bio?: string;
+  show_in_store?: boolean;
+  is_featured?: boolean;
+  catalog_origin?: CatalogOrigin;
   status: AlbumStatus;
 }
 
@@ -196,6 +312,12 @@ export async function createAlbum(input: AlbumUpsertInput): Promise<Album> {
       production: sanitizeText(input.production, 1000),
       creative_process: sanitizeText(input.creative_process, 2000),
       edition_number: sanitizeText(input.edition_number, 100),
+      price: sanitizeText(input.price, 40),
+      buy_url: sanitizeText(input.buy_url, 1000),
+      artist_bio: sanitizeText(input.artist_bio, 2000),
+      show_in_store: input.show_in_store ?? true,
+      is_featured: Boolean(input.is_featured),
+      catalog_origin: input.catalog_origin === 'partner' ? 'partner' : 'own',
       status: input.status === 'published' ? 'published' : 'draft',
     })
     .select('*')
@@ -241,6 +363,12 @@ export async function updateAlbum(id: string, input: AlbumUpsertInput): Promise<
     production: sanitizeText(input.production, 1000),
     creative_process: sanitizeText(input.creative_process, 2000),
     edition_number: sanitizeText(input.edition_number, 100),
+    price: sanitizeText(input.price, 40),
+    buy_url: sanitizeText(input.buy_url, 1000),
+    artist_bio: sanitizeText(input.artist_bio, 2000),
+    show_in_store: input.show_in_store ?? true,
+    is_featured: Boolean(input.is_featured),
+    catalog_origin: input.catalog_origin === 'partner' ? 'partner' : 'own',
     status: input.status === 'published' ? 'published' : 'draft',
   };
   if (nextSlug) updatePayload.slug = nextSlug;
@@ -529,6 +657,12 @@ export async function restoreBackupJson(payload: {
       production: sanitizeText(a.production, 1000),
       creative_process: sanitizeText(a.creative_process, 2000),
       edition_number: sanitizeText(a.edition_number, 100),
+      price: sanitizeText(a.price, 40),
+      buy_url: sanitizeText(a.buy_url, 1000),
+      artist_bio: sanitizeText(a.artist_bio, 2000),
+      show_in_store: a.show_in_store !== false,
+      is_featured: Boolean(a.is_featured),
+      catalog_origin: a.catalog_origin === 'partner' ? 'partner' : 'own',
       status: a.status === 'published' ? 'published' : 'draft',
     }));
 
