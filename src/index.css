@@ -4,13 +4,20 @@
   :root {
     --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    --bg-canvas: #0b0c0b;
+    --bg-surface: #131614;
+    --bg-surface-elevated: #1a1e1b;
+    --text-primary: #f4f5f2;
+    --text-muted: #a3aba5;
+    --accent: #1db954;
+    --border-hairline: rgba(244, 245, 242, 0.11);
   }
 
   html {
     font-family: var(--font-sans);
-    background-color: #121212;
-    color: #f5f5f5;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -19,7 +26,7 @@
   }
 
   .font-mono-tabular {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
   }
 }
@@ -93,8 +100,45 @@ input[type="range"].nfc-range::-moz-range-thumb {
   animation: cd-spin 18s linear infinite;
 }
 
+@keyframes lp-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-lp-enter {
+  animation: lp-fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Tactile iridescent optical disc surface for Mini CD visual */
+.mini-cd-disc {
+  background:
+    radial-gradient(circle at 50% 50%, transparent 15%, rgba(255, 255, 255, 0.08) 15.5%, rgba(16, 18, 17, 0.92) 16%, rgba(16, 18, 17, 0.92) 25%, transparent 25.5%),
+    conic-gradient(
+      from 25deg,
+      rgba(29, 185, 84, 0.34) 0deg,
+      rgba(220, 232, 224, 0.22) 38deg,
+      rgba(16, 20, 18, 0.95) 85deg,
+      rgba(29, 185, 84, 0.28) 145deg,
+      rgba(244, 245, 242, 0.28) 205deg,
+      rgba(14, 17, 15, 0.94) 265deg,
+      rgba(29, 185, 84, 0.34) 360deg
+    ),
+    radial-gradient(circle at 30% 30%, #242926, #0d0f0e 70%);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-cd-spin {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-cd-spin,
+  .animate-lp-enter {
     animation: none;
   }
 }

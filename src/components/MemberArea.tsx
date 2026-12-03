@@ -95,6 +95,7 @@ export function MemberArea({
           password,
           options: {
             data: { full_name: fullName.trim() },
+            emailRedirectTo: `${window.location.origin}/membros`,
           },
         });
         if (signUpErr) throw new Error(signUpErr.message);
