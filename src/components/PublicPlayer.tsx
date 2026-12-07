@@ -20,7 +20,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchAlbumBySlug } from '../services/api';
+import { fetchAlbumBySlug, trackAlbumAccess } from '../services/api';
 import type { Album, Track } from '../types';
 import { buildNfcUrl, formatDuration, formatTotalDuration } from '../utils/format';
 import { CoverImage } from './CoverImage';
@@ -55,6 +55,7 @@ export function PublicPlayer({ slug, isAdmin, onNavigate }: PublicPlayerProps) {
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const shouldPlayOnLoadRef = useRef(false);
+  const trackedSlugRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -72,6 +73,10 @@ export function PublicPlayer({ slug, isAdmin, onNavigate }: PublicPlayerProps) {
           setAlbum(loadedAlbum);
           const firstDuration = loadedAlbum.tracks?.[0]?.duration || 0;
           setDuration(firstDuration);
+          if (loadedAlbum.status === 'published' && trackedSlugRef.current !== loadedAlbum.slug) {
+            trackedSlugRef.current = loadedAlbum.slug;
+            void trackAlbumAccess(loadedAlbum.slug);
+          }
         }
       })
       .catch((err) => {

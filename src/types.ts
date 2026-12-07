@@ -37,6 +37,7 @@ export interface Album {
   is_featured?: boolean;
   catalog_origin?: CatalogOrigin;
   status: AlbumStatus;
+  access_count?: number;
   created_at: string;
   updated_at: string;
   tracks?: Track[];
@@ -79,6 +80,7 @@ export interface AdminOverview {
     publishedAlbums: number;
     draftAlbums: number;
     totalTracks: number;
+    totalAccesses: number;
   };
   albums: Album[];
 }

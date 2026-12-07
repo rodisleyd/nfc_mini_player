@@ -27,6 +27,7 @@ create table if not exists public.albums (
   is_featured boolean not null default false,
   catalog_origin text not null default 'own' check (catalog_origin in ('own', 'partner')),
   status text not null default 'draft' check (status in ('draft', 'published')),
+  access_count integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -50,16 +51,35 @@ create index if not exists idx_albums_slug on public.albums (slug);
 create index if not exists idx_albums_status on public.albums (status);
 create index if not exists idx_tracks_album_order on public.tracks (album_id, track_number);
 
--- 5. Trigger para atualizar updated_at automaticamente
+-- 5. Trigger para atualizar updated_at automaticamente (sem alterar ao incrementar access_count)
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
 as $$
 begin
-  new.updated_at = now();
+  if (to_jsonb(new) - 'access_count' - 'updated_at') is distinct from (to_jsonb(old) - 'access_count' - 'updated_at') then
+    new.updated_at = now();
+  end if;
   return new;
 end;
 $$;
+
+-- Função RPC pública para registrar acesso ao link do álbum
+create or replace function public.increment_album_access(album_slug text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.albums
+  set access_count = access_count + 1
+  where slug = album_slug and status = 'published';
+end;
+$$;
+
+revoke all on function public.increment_album_access(text) from public;
+grant execute on function public.increment_album_access(text) to anon, authenticated;
 
 drop trigger if exists trg_albums_updated_at on public.albums;
 create trigger trg_albums_updated_at

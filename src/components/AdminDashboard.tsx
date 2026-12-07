@@ -7,6 +7,7 @@ import {
   Download,
   Edit3,
   ExternalLink,
+  Eye,
   EyeOff,
   Inbox,
   LayoutDashboard,
@@ -400,24 +401,30 @@ export function AdminDashboard({
                 </button>
               </div>
 
-              {/* 3-Column Metrics Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 bg-[#181818] border border-white/10 rounded-2xl divide-y sm:divide-y-0 sm:divide-x divide-white/10">
-                <div className="p-6">
+              {/* 4-Column Metrics Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-white/10 border border-white/10 rounded-2xl overflow-hidden">
+                <div className="bg-[#181818] p-6">
                   <p className="text-xs font-medium text-neutral-400">Álbuns cadastrados</p>
                   <p className="font-display text-3xl font-bold text-white mt-2 tabular-nums">
                     {overview?.metrics.totalAlbums ?? 0}
                   </p>
                 </div>
-                <div className="p-6">
+                <div className="bg-[#181818] p-6">
                   <p className="text-xs font-medium text-neutral-400">Álbuns publicados</p>
                   <p className="font-display text-3xl font-bold text-[#1DB954] mt-2 tabular-nums">
                     {overview?.metrics.publishedAlbums ?? 0}
                   </p>
                 </div>
-                <div className="p-6">
+                <div className="bg-[#181818] p-6">
                   <p className="text-xs font-medium text-neutral-400">Músicas cadastradas</p>
                   <p className="font-display text-3xl font-bold text-white mt-2 tabular-nums">
                     {overview?.metrics.totalTracks ?? 0}
+                  </p>
+                </div>
+                <div className="bg-[#181818] p-6">
+                  <p className="text-xs font-medium text-neutral-400">Acessos nos links NFC</p>
+                  <p className="font-display text-3xl font-bold text-[#1DB954] mt-2 tabular-nums">
+                    {overview?.metrics.totalAccesses ?? 0}
                   </p>
                 </div>
               </div>
@@ -546,11 +553,16 @@ export function AdminDashboard({
                             <CoverImage src={alb.cover_url} alt={alb.title} className="w-full h-full" />
                           </div>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2.5">
+                            <div className="flex flex-wrap items-center gap-2.5">
                               <p className="font-display font-bold text-sm text-white truncate">
                                 {alb.title}
                               </p>
                               <StatusLabel status={alb.status} />
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-300 tabular-nums">
+                                <Eye className="w-3.5 h-3.5 text-[#1DB954]" />
+                                {alb.access_count ?? 0}{' '}
+                                {(alb.access_count ?? 0) === 1 ? 'acesso' : 'acessos'}
+                              </span>
                             </div>
                             <p className="text-xs text-neutral-400 mt-0.5 truncate">{alb.artist}</p>
                             <p className="text-xs font-mono-tabular text-neutral-300 mt-1.5 break-all">
@@ -838,6 +850,12 @@ function AlbumRowsTable({
                     {album.track_count || 0} {album.track_count === 1 ? 'faixa' : 'faixas'}
                   </span>
                   {album.total_duration ? ` (${formatTotalDuration(album.total_duration)})` : ''}
+                  <span aria-hidden="true"> · </span>
+                  <span className="inline-flex items-center gap-1 text-neutral-200 font-medium tabular-nums">
+                    <Eye className="w-3 h-3 text-[#1DB954]" />
+                    {album.access_count ?? 0}{' '}
+                    {(album.access_count ?? 0) === 1 ? 'acesso' : 'acessos'}
+                  </span>
                   <span aria-hidden="true"> · </span>
                   <span className="font-mono-tabular text-neutral-500">/album/{album.slug}</span>
                 </p>

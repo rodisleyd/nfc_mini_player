@@ -126,6 +126,17 @@ export async function fetchAlbumBySlug(slug: string, isAdmin: boolean): Promise<
   };
 }
 
+export async function trackAlbumAccess(slug: string): Promise<void> {
+  const cleanSlug = slugifyText(slug);
+  if (!cleanSlug) return;
+  try {
+    const sb = getSupabase();
+    await sb.rpc('increment_album_access', { album_slug: cleanSlug });
+  } catch {
+    // Non-blocking analytics call; never interrupt playback
+  }
+}
+
 // ---------- PRODUCTION REQUESTS (PUBLIC FORM + ADMIN) ----------
 
 export async function submitProductionRequest(input: {
@@ -225,12 +236,14 @@ export async function fetchAdminOverview(): Promise<AdminOverview> {
   });
 
   const publishedAlbums = albums.filter((a) => a.status === 'published').length;
+  const totalAccesses = albums.reduce((sum, a) => sum + (a.access_count || 0), 0);
   return {
     metrics: {
       totalAlbums: albums.length,
       publishedAlbums,
       draftAlbums: albums.length - publishedAlbums,
       totalTracks: rawTracks.length,
+      totalAccesses,
     },
     albums,
   };
@@ -664,6 +677,7 @@ export async function restoreBackupJson(payload: {
       is_featured: Boolean(a.is_featured),
       catalog_origin: a.catalog_origin === 'partner' ? 'partner' : 'own',
       status: a.status === 'published' ? 'published' : 'draft',
+      access_count: typeof a.access_count === 'number' ? Math.max(0, Math.round(a.access_count)) : 0,
     }));
 
   if (safeAlbums.length > 0) {
