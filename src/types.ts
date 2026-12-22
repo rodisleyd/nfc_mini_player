@@ -3,6 +3,19 @@ export type CatalogOrigin = 'own' | 'partner';
 export type UserRole = 'admin' | 'member';
 export type SubscriptionStatus = 'inactive' | 'active' | 'past_due' | 'canceled';
 export type ProductionRequestStatus = 'new' | 'contacted' | 'in_production' | 'completed';
+export type ObjetoNfcStatus = 'ativo' | 'desativado';
+
+export interface ObjetoNfc {
+  id: string;
+  codigo: string;
+  cliente_id: string | null;
+  rotulo: string;
+  conteudo_id: string;
+  status: ObjetoNfcStatus;
+  acessos: number;
+  ultimo_acesso: string | null;
+  criado_em: string;
+}
 
 export interface Track {
   id: string;
