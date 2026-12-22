@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AdminAuthGate } from './components/AdminAuthGate';
 import { AdminDashboard } from './components/AdminDashboard';
 import { MemberArea } from './components/MemberArea';
+import { ObjetoNfcGate } from './components/ObjetoNfcGate';
 import { PublicCatalog } from './components/PublicCatalog';
 import { PublicPlayer } from './components/PublicPlayer';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
@@ -91,6 +92,12 @@ export default function App() {
     setProfile(null);
     navigate('/');
   }, [navigate]);
+
+  // Public Unique NFC Object Route: /t/:codigo
+  if (path.startsWith('/t/')) {
+    const codigo = decodeURIComponent(path.slice('/t/'.length).split('/')[0] || '');
+    return <ObjetoNfcGate codigo={codigo} isAdmin={isAdmin} onNavigate={navigate} />;
+  }
 
   // Public NFC Album Player Route: /album/:slug
   if (path.startsWith('/album/')) {

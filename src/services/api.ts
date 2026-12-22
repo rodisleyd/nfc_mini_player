@@ -4,6 +4,8 @@ import type {
   Album,
   AlbumStatus,
   CatalogOrigin,
+  ObjetoNfc,
+  ObjetoNfcStatus,
   ProductionRequest,
   ProductionRequestStatus,
   Track,
@@ -709,4 +711,101 @@ export async function restoreBackupJson(payload: {
   }
 
   return { albumsCount: safeAlbums.length, tracksCount: safeTracks.length };
+}
+
+// ---------- OBJETOS NFC (CÓDIGO ÚNICO POR OBJETO FÍSICO) ----------
+
+const NFC_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateObjetoCode(length = 8): string {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  let code = '';
+  for (let i = 0; i < length; i++) {
+    code += NFC_CODE_ALPHABET[bytes[i] % NFC_CODE_ALPHABET.length];
+  }
+  return code;
+}
+
+export async function fetchObjetosNfc(): Promise<ObjetoNfc[]> {
+  const sb = getSupabase();
+  const { data, error } = await sb
+    .from('objetos_nfc')
+    .select('*')
+    .order('criado_em', { ascending: false });
+
+  if (error) throw new Error(error.message || 'Erro ao carregar objetos NFC.');
+  return (data || []) as ObjetoNfc[];
+}
+
+export async function createObjetosNfc(
+  conteudoId: string,
+  rotulos: string[]
+): Promise<ObjetoNfc[]> {
+  const sb = getSupabase();
+  const {
+    data: { session },
+  } = await sb.auth.getSession();
+
+  const clienteId = session?.user?.id || null;
+  const created: ObjetoNfc[] = [];
+
+  for (const rawRotulo of rotulos) {
+    const rotulo = sanitizeText(rawRotulo, 120);
+    let inserted: ObjetoNfc | null = null;
+    let lastError: string | null = null;
+
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const codigo = generateObjetoCode(8);
+      const { data, error } = await sb
+        .from('objetos_nfc')
+        .insert({
+          codigo,
+          cliente_id: clienteId,
+          rotulo,
+          conteudo_id: conteudoId,
+          status: 'ativo',
+        })
+        .select('*')
+        .single();
+
+      if (!error && data) {
+        inserted = data as ObjetoNfc;
+        break;
+      }
+      if (error?.code !== '23505') {
+        lastError = error?.message || 'Erro ao criar objeto NFC.';
+        break;
+      }
+    }
+
+    if (!inserted) {
+      throw new Error(lastError || 'Não foi possível gerar um código único. Tente novamente.');
+    }
+    created.push(inserted);
+  }
+
+  return created;
+}
+
+export async function updateObjetoNfcStatus(
+  id: string,
+  status: ObjetoNfcStatus
+): Promise<void> {
+  const sb = getSupabase();
+  const { error } = await sb
+    .from('objetos_nfc')
+    .update({ status })
+    .eq('id', id);
+
+  if (error) throw new Error(error.message || 'Erro ao atualizar status do objeto.');
+}
+
+export async function resolverObjetoNfc(codigo: string): Promise<string | null> {
+  const clean = sanitizeText(codigo, 32).toUpperCase();
+  if (!clean) return null;
+  const sb = getSupabase();
+  const { data, error } = await sb.rpc('resolver_objeto_nfc', { p_codigo: clean });
+  if (error || typeof data !== 'string' || !data) return null;
+  return data;
 }

@@ -16,6 +16,7 @@ import {
   Nfc,
   Plus,
   Search,
+  Tag,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -33,6 +34,7 @@ import {
 import type { AdminOverview, Album, ProductionRequest, ProductionRequestStatus } from '../types';
 import { buildNfcUrl, formatTotalDuration } from '../utils/format';
 import { AdminAlbumEditor } from './AdminAlbumEditor';
+import { AdminObjetosNfc } from './AdminObjetosNfc';
 import { CoverImage } from './CoverImage';
 
 interface AdminDashboardProps {
@@ -41,7 +43,7 @@ interface AdminDashboardProps {
   onNavigate: (path: string) => void;
 }
 
-type AdminSection = 'overview' | 'albums' | 'nfc' | 'requests' | 'backup' | 'editor';
+type AdminSection = 'overview' | 'albums' | 'nfc' | 'objetos' | 'requests' | 'backup' | 'editor';
 
 export function AdminDashboard({
   subPath,
@@ -77,6 +79,7 @@ export function AdminDashboard({
       }
       if (subPath === '/admin/albums') return { section: 'albums', editorAlbumId: null };
       if (subPath === '/admin/nfc') return { section: 'nfc', editorAlbumId: null };
+      if (subPath === '/admin/objetos') return { section: 'objetos', editorAlbumId: null };
       if (subPath === '/admin/requests') return { section: 'requests', editorAlbumId: null };
       if (subPath === '/admin/backup') return { section: 'backup', editorAlbumId: null };
       return { section: 'overview', editorAlbumId: null };
@@ -216,6 +219,7 @@ export function AdminDashboard({
     { id: 'overview', label: 'Visão Geral', path: '/admin', icon: LayoutDashboard },
     { id: 'albums', label: 'Álbuns', path: '/admin/albums', icon: Disc3 },
     { id: 'nfc', label: 'Links NFC', path: '/admin/nfc', icon: Nfc },
+    { id: 'objetos', label: 'Objetos NFC', path: '/admin/objetos', icon: Tag },
     { id: 'requests', label: `Solicitações (${requests.filter((r) => r.status === 'new').length})`, path: '/admin/requests', icon: Inbox },
     { id: 'backup', label: 'Backup', path: '/admin/backup', icon: Database },
   ];
@@ -613,6 +617,8 @@ export function AdminDashboard({
                 </p>
               </div>
             </div>
+          ) : section === 'objetos' ? (
+            <AdminObjetosNfc albums={albums} />
           ) : section === 'requests' ? (
             <div className="space-y-6">
               <div>
